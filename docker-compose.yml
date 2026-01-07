@@ -1,0 +1,49 @@
+services:
+  # MySQL Database
+  db:
+    image: mysql:8.0
+    container_name: tunorth_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: tunorth-oems_db
+      MYSQL_USER: tunorth_user
+      MYSQL_PASSWORD: userpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - tunorth_network
+
+  # phpMyAdmin (Web Interface for DB)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: tunorth_pma
+    restart: always
+    environment:
+      PMA_HOST: db
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "8080:80"
+    depends_on:
+      - db
+    networks:
+      - tunorth_network
+
+  # Redis (Caching & Socket.io Adapter)
+  redis:
+    image: redis:alpine
+    container_name: tunorth_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - tunorth_network
+
+volumes:
+  db_data:
+
+networks:
+  tunorth_network:
+    driver: bridge
