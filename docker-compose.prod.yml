@@ -1,0 +1,79 @@
+services:
+  # 1. Database
+  db:
+    image: mysql:8.0
+    container_name: tunorth_prod_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: tunorth-oems_db
+      MYSQL_USER: tunorth_user
+      MYSQL_PASSWORD: userpassword
+    volumes:
+      - prod_db_data:/var/lib/mysql
+    networks:
+      - tunorth_prod_net
+
+  # 2. Redis
+  redis:
+    image: redis:alpine
+    container_name: tunorth_prod_redis
+    restart: always
+    networks:
+      - tunorth_prod_net
+
+  # 3. Backend API
+  backend:
+    build: ./backend
+    container_name: tunorth_prod_backend
+    restart: always
+    ports:
+      - "8000:8000" # API
+      - "8001:8001" # Socket
+    environment:
+      # ใช้ชื่อ service 'db' แทน localhost
+      DATABASE_URL: "mysql://root:rootpassword@db:3306/tunorth-oems_db"
+      JWT_SECRET: "super_secure_production_secret_key"
+      # อนุญาตให้ frontend เข้ามาได้
+      CLIENT_URL: "http://10.0.150.79:3000" 
+    depends_on:
+      - db
+      - redis
+    networks:
+      - tunorth_prod_net
+
+  # 4. Frontend Next.js (Bun Runtime)
+  frontend:
+    build: 
+      context: ./frontend
+      dockerfile: Dockerfile # ระบุชื่อไฟล์ให้ชัดเจน
+      args:
+        NEXT_PUBLIC_API_URL: "http://10.0.150.79:8000" 
+    container_name: tunorth_prod_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    networks:
+      - tunorth_prod_net
+  
+  # 5. phpMyAdmin (For Production DB)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: tunorth_prod_pma
+    restart: always
+    environment:
+      PMA_HOST: db  # ชื่อ service ของ database ในไฟล์นี้คือ 'db'
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "8080:80"
+    depends_on:
+      - db
+    networks:
+      - tunorth_prod_net
+
+volumes:
+  prod_db_data:
+
+networks:
+  tunorth_prod_net:
+    driver: bridge
